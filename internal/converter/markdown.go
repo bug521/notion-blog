@@ -48,7 +48,12 @@ func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, l
 		}
 	case "numbered_list_item":
 		if content := extractRichText(block.NumberedListItem["rich_text"]); content != "" {
-			sb.WriteString(indent + "1. " + content + "\n")
+			// Get the number from the block
+			number := 1
+			if num, ok := block.NumberedListItem["number"].(float64); ok {
+				number = int(num)
+			}
+			sb.WriteString(fmt.Sprintf("%s%d. %s\n", indent, number, content))
 		}
 	case "to_do":
 		content := extractRichText(block.ToDo["rich_text"])
@@ -97,7 +102,7 @@ func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, l
 	return sb.String()
 }
 
-// extractRichText extracts text from Notion rich_text array
+// extractRichText extracts text from Notion rich_text array with formatting
 func extractRichText(richText interface{}) string {
 	if richText == nil {
 		return ""
@@ -115,11 +120,40 @@ func extractRichText(richText interface{}) string {
 			continue
 		}
 
+		// Handle text content
 		text := itemMap["text"]
 		if text != nil {
 			textMap := text.(map[string]interface{})
 			if content, ok := textMap["content"]; ok {
-				parts = append(parts, content.(string))
+				contentStr := content.(string)
+
+				// Handle formatting annotations
+				if annotations, ok := itemMap["annotations"].(map[string]interface{}); ok {
+					var formattedContent strings.Builder
+					formattedContent.WriteString(contentStr)
+
+					// Apply bold
+					if bold, ok := annotations["bold"].(bool); ok && bold {
+						formattedContent.Reset()
+						formattedContent.WriteString("**" + contentStr + "**")
+					}
+
+					// Apply italic
+					if italic, ok := annotations["italic"].(bool); ok && italic {
+						formattedContent.Reset()
+						formattedContent.WriteString("*" + contentStr + "*")
+					}
+
+					// Apply code
+					if code, ok := annotations["code"].(bool); ok && code {
+						formattedContent.Reset()
+						formattedContent.WriteString("`" + contentStr + "`")
+					}
+
+					parts = append(parts, formattedContent.String())
+				} else {
+					parts = append(parts, contentStr)
+				}
 			}
 		}
 	}

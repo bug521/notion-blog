@@ -57,7 +57,7 @@ func (c *NotionClient) GetBlockChildren(blockID string) ([]models.NotionBlock, e
 		}
 
 		req.Header.Set("Authorization", "Bearer "+c.APIKey)
-		req.Header.Set("Notion-Version", "2022-06-28")
+		req.Header.Set("Notion-Version", "2025-09-03")
 		req.Header.Set("Content-Type", "application/json")
 
 		// Execute request with retry logic

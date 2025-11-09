@@ -39,6 +39,26 @@ logging:
   # Only logs at this level and above will be written
   level: "info"
 
+# Field Mapping Configuration
+# Map Notion database fields to static site fields
+field_mapping:
+  # Template: astro, hugo, or custom
+  # This determines default field names and behavior
+  template: "astro"
+
+  # Notion field names (customize to match your database)
+  # These are the property names in your Notion database
+  title: "Title"         # Notion property for page title
+  slug: "Slug"           # Notion property for URL slug
+  tags: "Tags"           # Notion property for tags (multi-select)
+  date: "PublishDate"    # Notion property for publish date
+  excerpt: "Excerpt"     # Notion property for description/excerpt
+  is_publish: "IsPublish" # Notion property for publish status (checkbox)
+
+  # Static site field names
+  # These appear in your generated markdown front matter
+  draft_field: "draft"   # Field name for draft status
+
 # Environment Variables Override
 # You can also set these values via environment variables:
 # - NOTION_API_KEY

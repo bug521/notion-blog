@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"notion-blog/internal/config"
 	"notion-blog/internal/models"
 	"notion-blog/internal/notion"
 )
@@ -160,15 +161,20 @@ func ExtractPageMetadata(page models.NotionPage) (title, slug, tags, date, excer
 }
 
 // GenerateMarkdownFile generates markdown content from a Notion page
-func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, notionClient *notion.NotionClient) (string, error) {
+func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, notionClient *notion.NotionClient, fieldMapping *config.FieldMapping) (string, error) {
 	var content strings.Builder
 
-	// Get metadata
-	title, slug, tags, date, excerpt, draft := ExtractPageMetadata(page)
+	// Create field mapper with configuration
+	mapper := NewFieldMapper(fieldMapping)
 
-	// Front Matter for Astro
+	// Get metadata using configured field mappings
+	title, slug, tags, date, excerpt, draft := mapper.ExtractMetadata(page.Properties)
+
+	// Generate front matter
 	content.WriteString("---\n")
 	content.WriteString("title: \"" + strings.ReplaceAll(title, "\"", "\\\"") + "\"\n")
+
+	// Add date field
 	if date != "" {
 		// Parse and reformat date
 		if parsedTime, err := time.Parse(time.RFC3339, date); err == nil {
@@ -177,6 +183,8 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 			content.WriteString("pubDate: " + date + "\n")
 		}
 	}
+
+	// Add tags field
 	if tags != "" {
 		tagList := strings.Split(tags, ", ")
 		content.WriteString("tags: [" + strings.Join(func() []string {
@@ -187,15 +195,20 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 			return result
 		}(), ", ") + "]\n")
 	}
+
+	// Add description field
 	if excerpt != "" {
 		content.WriteString("description: \"" + strings.ReplaceAll(excerpt, "\"", "\\\"") + "\"\n")
 	}
+
+	// Add slug field
 	if slug != "" {
 		content.WriteString("slug: \"" + slug + "\"\n")
 	}
-	// Add draft field if page is a draft
+
+	// Add draft field using configured field name
 	if draft {
-		content.WriteString("draft: true\n")
+		content.WriteString(fieldMapping.DraftField + ": true\n")
 	}
 	content.WriteString("---\n\n")
 

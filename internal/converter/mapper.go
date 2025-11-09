@@ -30,9 +30,7 @@ type Metadata struct {
 }
 
 // ExtractMetadata extracts all metadata using configured field mappings
-func (m *FieldMapper) ExtractMetadata(page map[string]interface{}) Metadata {
-	properties, _ := page["properties"].(map[string]interface{})
-
+func (m *FieldMapper) ExtractMetadata(properties map[string]interface{}) Metadata {
 	return Metadata{
 		Title:       m.extractTitle(properties),
 		Slug:        m.extractSlug(properties),
@@ -124,7 +122,15 @@ func (m *FieldMapper) extractDescription(properties map[string]interface{}) stri
 
 // extractAuthor extracts author from properties
 func (m *FieldMapper) extractAuthor(properties map[string]interface{}) string {
+	// Author can be either rich_text or people type
 	if authorProp, ok := properties["Author"]; ok {
+		// Try rich_text first
+		if richTextArray, ok := authorProp.(map[string]interface{})["rich_text"].([]interface{}); ok && len(richTextArray) > 0 {
+			if richText, ok := richTextArray[0].(map[string]interface{})["plain_text"].(string); ok {
+				return richText
+			}
+		}
+		// Try people type
 		if people, ok := authorProp.(map[string]interface{})["people"].([]interface{}); ok && len(people) > 0 {
 			if person, ok := people[0].(map[string]interface{}); ok {
 				if name, ok := person["name"].(string); ok {

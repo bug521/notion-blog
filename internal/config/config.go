@@ -10,11 +10,12 @@ import (
 
 // Config holds application configuration
 type Config struct {
-	NotionAPIKey string        `yaml:"notion_api_key"`
-	OutputDir    string        `yaml:"output_dir"`
-	ServerPort   string        `yaml:"server_port"`
-	LogConfig    LogConfig     `yaml:"logging"`
-	FieldMapping FieldMapping  `yaml:"field_mapping"`
+	NotionAPIKey  string        `yaml:"notion_api_key"`
+	OutputDir     string        `yaml:"output_dir"`
+	OutputImageDir string       `yaml:"output_image_dir"`
+	ServerPort    string        `yaml:"server_port"`
+	LogConfig     LogConfig     `yaml:"logging"`
+	FieldMapping  FieldMapping  `yaml:"field_mapping"`
 }
 
 // LogConfig holds logging configuration
@@ -101,6 +102,9 @@ func (c *Config) loadFromEnv() {
 	if c.OutputDir == "" {
 		c.OutputDir = "./content/posts"
 	}
+	if c.OutputImageDir == "" {
+		c.OutputImageDir = "./content/images"
+	}
 	if c.ServerPort == "" {
 		c.ServerPort = ":8231"
 	}
@@ -148,6 +152,9 @@ func (c *Config) loadFromEnv() {
 	}
 	if value := os.Getenv("OUTPUT_DIR"); value != "" {
 		c.OutputDir = value
+	}
+	if value := os.Getenv("OUTPUT_IMAGE_DIR"); value != "" {
+		c.OutputImageDir = value
 	}
 	if value := os.Getenv("PORT"); value != "" {
 		c.ServerPort = value

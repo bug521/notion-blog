@@ -79,7 +79,7 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 	h.logger.Infof("Successfully fetched %d blocks from page %s", len(blocks), webhook.Data.ID)
 
 	// Generate markdown
-	markdownContent, err := converter.GenerateMarkdownFile(webhook.Data, blocks, h.notionClient, &h.config.FieldMapping)
+	markdownContent, err := converter.GenerateMarkdownFile(webhook.Data, blocks, h.notionClient, &h.config.FieldMapping, h.config.OutputDir, h.config.OutputImageDir)
 	if err != nil {
 		h.logger.Errorf("Error generating markdown for page %s: %v", webhook.Data.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{

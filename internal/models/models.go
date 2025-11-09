@@ -56,6 +56,7 @@ type NotionBlock struct {
 	Quote          map[string]interface{} `json:"quote,omitempty"`
 	Callout        map[string]interface{} `json:"callout,omitempty"`
 	Divider        map[string]interface{} `json:"divider,omitempty"`
+	Image          map[string]interface{} `json:"image,omitempty"`
 	Children       []NotionBlock          `json:"children,omitempty"`
 }
 

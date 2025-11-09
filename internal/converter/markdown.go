@@ -1,16 +1,21 @@
 package converter
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
 	"notion-blog/internal/config"
 	"notion-blog/internal/models"
 	"notion-blog/internal/notion"
+	"notion-blog/internal/utils"
 )
 
+// ImageURLMap maps Notion image URLs to local relative paths
+type ImageURLMap map[string]string
+
 // BlockToMarkdown converts a Notion block to Markdown
-func BlockToMarkdown(block models.NotionBlock) string {
+func BlockToMarkdown(block models.NotionBlock, imageMap ImageURLMap) string {
 	var sb strings.Builder
 
 	switch block.Type {
@@ -61,6 +66,21 @@ func BlockToMarkdown(block models.NotionBlock) string {
 		}
 	case "divider":
 		sb.WriteString("---\n\n")
+	case "image":
+		if files, ok := block.Image["files"].([]interface{}); ok && len(files) > 0 {
+			if fileMap, ok := files[0].(map[string]interface{}); ok {
+				if fileData, ok := fileMap["file"].(map[string]interface{}); ok {
+					if url, ok := fileData["url"].(string); ok {
+						// Try to use local image path if available, otherwise use original URL
+						if localPath, exists := imageMap[url]; exists {
+							sb.WriteString("![](" + localPath + ")\n\n")
+						} else {
+							sb.WriteString("![](" + url + ")\n\n")
+						}
+					}
+				}
+			}
+		}
 	}
 	return sb.String()
 }
@@ -160,8 +180,50 @@ func ExtractPageMetadata(page models.NotionPage) (title, slug, tags, date, excer
 	return
 }
 
+// collectImageURLs collects all image URLs from blocks
+func collectImageURLs(blocks []models.NotionBlock) []string {
+	var urls []string
+	for _, block := range blocks {
+		if block.Type == "image" {
+			if files, ok := block.Image["files"].([]interface{}); ok && len(files) > 0 {
+				if fileMap, ok := files[0].(map[string]interface{}); ok {
+					if fileData, ok := fileMap["file"].(map[string]interface{}); ok {
+						if url, ok := fileData["url"].(string); ok {
+							urls = append(urls, url)
+						}
+					}
+				}
+			}
+		}
+		// Recursively check children
+		if block.HasChildren {
+			childURLs := collectImageURLs(block.Children)
+			urls = append(urls, childURLs...)
+		}
+	}
+	return urls
+}
+
+// extractCoverURL extracts the cover image URL from page properties
+func extractCoverURL(page map[string]interface{}) (string, bool) {
+	if cover, ok := page["Cover"]; ok {
+		if coverMap, ok := cover.(map[string]interface{}); ok {
+			if files, ok := coverMap["files"].([]interface{}); ok && len(files) > 0 {
+				if fileMap, ok := files[0].(map[string]interface{}); ok {
+					if fileData, ok := fileMap["file"].(map[string]interface{}); ok {
+						if url, ok := fileData["url"].(string); ok {
+							return url, true
+						}
+					}
+				}
+			}
+		}
+	}
+	return "", false
+}
+
 // GenerateMarkdownFile generates markdown content from a Notion page
-func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, notionClient *notion.NotionClient, fieldMapping *config.FieldMapping) (string, error) {
+func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, notionClient *notion.NotionClient, fieldMapping *config.FieldMapping, outputDir, imageDir string) (string, error) {
 	var content strings.Builder
 
 	// Create field mapper with configuration
@@ -169,6 +231,24 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 
 	// Get metadata using configured field mappings
 	meta := mapper.ExtractMetadata(page.Properties)
+
+	// Collect and download all images
+	imageURLs := collectImageURLs(blocks)
+
+	// Also collect cover image
+	if coverURL, hasCover := extractCoverURL(page.Properties); hasCover {
+		imageURLs = append(imageURLs, coverURL)
+	}
+
+	imageMap := make(ImageURLMap)
+	for _, url := range imageURLs {
+		if localPath, relPath, err := utils.DownloadImage(url, outputDir, imageDir); err == nil {
+			imageMap[url] = relPath
+			fmt.Printf("Downloaded image: %s -> %s\n", url, localPath)
+		} else {
+			fmt.Printf("Failed to download image %s: %v\n", url, err)
+		}
+	}
 
 	// Generate front matter
 	content.WriteString("---\n")
@@ -240,16 +320,23 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 		content.WriteString("# " + meta.Title + "\n\n")
 	}
 
+	// Add cover image
+	if coverURL, hasCover := extractCoverURL(page.Properties); hasCover {
+		if relPath, exists := imageMap[coverURL]; exists {
+			content.WriteString("![](" + relPath + ")\n\n")
+		}
+	}
+
 	// Add blocks
 	for _, block := range blocks {
-		content.WriteString(BlockToMarkdown(block))
+		content.WriteString(BlockToMarkdown(block, imageMap))
 
 		// Recursively handle children
 		if block.HasChildren {
 			childBlocks, err := notionClient.GetBlockChildren(block.ID)
 			if err == nil {
 				for _, childBlock := range childBlocks {
-					content.WriteString(BlockToMarkdown(childBlock))
+					content.WriteString(BlockToMarkdown(childBlock, imageMap))
 				}
 			}
 		}

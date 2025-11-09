@@ -10,6 +10,11 @@ notion_api_key: "YOUR_NOTION_API_KEY_HERE"
 # This is where the converted markdown files will be saved
 output_dir: "./content/posts"
 
+# Output directory for downloaded images
+# This is where images from Notion pages will be downloaded and stored
+# Images in markdown will be referenced using relative paths from output_dir
+output_image_dir: "./content/images"
+
 # Server port to listen on
 # Change this if port 8231 is already in use
 server_port: ":8231"

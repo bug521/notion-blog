@@ -51,11 +51,18 @@ func NewWebhookHandler(notionClient *notion.NotionClient, config *config.Config,
 					if pushManager.HasPendingChanges() {
 						shouldPush, _, err := pushManager.ShouldPush()
 						if err == nil && shouldPush {
-							logger.Infof("Background check: pushing pending changes")
-							if err := githubClient.Push(); err != nil {
-								logger.Errorf("Error pushing pending changes: %v", err)
+							// Before pushing, verify there are actual changes
+							if githubClient.HasChanges() {
+								logger.Infof("Background check: pushing pending changes")
+								if err := githubClient.Push(); err != nil {
+									logger.Errorf("Error pushing pending changes: %v", err)
+								} else {
+									logger.Infof("Successfully pushed pending changes")
+									pushManager.RecordPush()
+								}
 							} else {
-								logger.Infof("Successfully pushed pending changes")
+								// No actual changes, clear pending status
+								logger.Infof("No changes detected, clearing pending status")
 								pushManager.RecordPush()
 							}
 						}

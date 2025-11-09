@@ -54,7 +54,7 @@ func (c *Client) Push() error {
 
 	// Check for changes
 	if c.config.PushStrategy.SkipIfNoChanges {
-		if !c.hasChanges() {
+		if !c.HasChanges() {
 			return fmt.Errorf("no changes to push")
 		}
 	}
@@ -104,8 +104,8 @@ func (c *Client) initRepo() error {
 	return nil
 }
 
-// hasChanges checks if there are any changes to commit
-func (c *Client) hasChanges() bool {
+// HasChanges checks if there are any changes to commit
+func (c *Client) HasChanges() bool {
 	cmd := exec.Command("git", "status", "--porcelain")
 	cmd.Dir = c.config.BaseDir
 	output, err := cmd.Output()

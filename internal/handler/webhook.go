@@ -92,7 +92,7 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 	h.logger.Infof("Successfully generated markdown for page %s", webhook.Data.ID)
 
 	// Get slug for filename
-	_, slug, _, _, _ := converter.ExtractPageMetadata(webhook.Data)
+	_, slug, _, _, _, _ := converter.ExtractPageMetadata(webhook.Data)
 	if slug == "" {
 		slug = strings.ReplaceAll(strings.ToLower(webhook.Data.ID), "-", "")
 	}

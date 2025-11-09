@@ -95,7 +95,7 @@ func extractRichText(richText interface{}) string {
 }
 
 // ExtractPageMetadata extracts metadata from a Notion page
-func ExtractPageMetadata(page models.NotionPage) (title, slug, tags, date, excerpt string) {
+func ExtractPageMetadata(page models.NotionPage) (title, slug, tags, date, excerpt string, draft bool) {
 	// Extract title
 	if titleProp, ok := page.Properties["Title"]; ok {
 		if titleArray, ok := titleProp.(map[string]interface{})["title"].([]interface{}); ok && len(titleArray) > 0 {
@@ -147,6 +147,15 @@ func ExtractPageMetadata(page models.NotionPage) (title, slug, tags, date, excer
 		}
 	}
 
+	// Extract IsPublish checkbox (inverse: false=not published=draft, true=published=not draft)
+	if isPublishProp, ok := page.Properties["IsPublish"]; ok {
+		if checkbox, ok := isPublishProp.(map[string]interface{})["checkbox"].(bool); ok {
+			// IsPublish=false means draft (not published yet)
+			// IsPublish=true means not draft (published)
+			draft = !checkbox
+		}
+	}
+
 	return
 }
 
@@ -155,7 +164,7 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 	var content strings.Builder
 
 	// Get metadata
-	title, slug, tags, date, excerpt := ExtractPageMetadata(page)
+	title, slug, tags, date, excerpt, draft := ExtractPageMetadata(page)
 
 	// Front Matter for Astro
 	content.WriteString("---\n")
@@ -183,6 +192,10 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 	}
 	if slug != "" {
 		content.WriteString("slug: \"" + slug + "\"\n")
+	}
+	// Add draft field if page is a draft
+	if draft {
+		content.WriteString("draft: true\n")
 	}
 	content.WriteString("---\n\n")
 

@@ -67,6 +67,62 @@ field_mapping:
   # Date format for output (Go time format)
   date_format: "2006-01-02" # Format for date fields (e.g., "2006-01-02 15:04")
 
+# GitHub Repository Push Configuration
+# Automatically push changes to GitHub after converting Notion pages
+# This is useful for deploying to static site generators like Astro, Hugo, etc.
+github:
+  # Enable GitHub push (true/false)
+  enabled: false
+
+  # GitHub repository in owner/repo format
+  # Example: "username/astro-blog" or "organization/static-site"
+  repository: "your-username/your-repo"
+
+  # GitHub Personal Access Token
+  # Create at: https://github.com/settings/tokens
+  # Required scopes: repo (full control of private repositories) or public_repo (public repositories)
+  # Note: Keep this token secret and never commit it to version control
+  token: "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+  # Branch to push to (default: "main")
+  branch: "main"
+
+  # Local directory to push to GitHub
+  # This should be the root of your static site repository
+  # Example: "/path/to/your/astro-blog" or "../my-astro-blog"
+  base_dir: "../my-astro-blog"
+
+  # Commit message template
+  # Available placeholders: {timestamp}, {date}
+  commit_message: "Update: Automated publish from Notion webhook - {date}"
+
+  # Push Strategy Configuration
+  # Configure how and when to push to GitHub to avoid excessive builds
+  push_strategy:
+    # Enable throttling to prevent frequent pushes (true/false)
+    enabled: true
+
+    # Time window in minutes (default: 60)
+    # Maximum number of pushes allowed within this time window
+    time_window: 60
+
+    # Maximum pushes per time window (default: 1)
+    # Set to 1 to push at most once per hour
+    max_pushes: 1
+
+    # Batch multiple changes before pushing (true/false)
+    # When enabled, multiple webhook triggers within the batch timeout
+    # will be combined into a single push
+    batch_changes: true
+
+    # Batch timeout in minutes (default: 5)
+    # Wait up to this time for more changes before pushing
+    # This helps aggregate multiple Notion updates into one push
+    batch_timeout: 5
+
+    # Skip push if no changes detected (true/false)
+    skip_if_no_changes: true
+
 # Environment Variables Override
 # You can also set these values via environment variables:
 # - NOTION_API_KEY

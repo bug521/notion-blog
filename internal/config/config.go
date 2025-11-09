@@ -16,6 +16,7 @@ type Config struct {
 	ServerPort    string        `yaml:"server_port"`
 	LogConfig     LogConfig     `yaml:"logging"`
 	FieldMapping  FieldMapping  `yaml:"field_mapping"`
+	GitHub        GitHubConfig  `yaml:"github"`
 }
 
 // LogConfig holds logging configuration
@@ -41,6 +42,27 @@ type FieldMapping struct {
 	Cover       string `yaml:"cover"`        // Markdown field name for cover image (e.g., "cover")
 	IsPublish   string `yaml:"is_publish"`   // Markdown field name for draft status (default: "draft")
 	DateFormat  string `yaml:"date_format"`  // Date format for output (default: "2006-01-02")
+}
+
+// GitHubConfig holds GitHub repository push configuration
+type GitHubConfig struct {
+	Enabled       bool             `yaml:"enabled"`        // Enable GitHub push
+	Repository    string           `yaml:"repository"`     // Owner/repo format (e.g., "user/repo")
+	Branch        string           `yaml:"branch"`         // Branch to push to (default: "main")
+	Token         string           `yaml:"token"`          // GitHub token
+	BaseDir       string           `yaml:"base_dir"`       // Local directory to push
+	CommitMessage string           `yaml:"commit_message"` // Commit message template
+	PushStrategy  PushStrategy     `yaml:"push_strategy"`  // Push strategy configuration
+}
+
+// PushStrategy holds push frequency and throttling configuration
+type PushStrategy struct {
+	Enabled          bool   `yaml:"enabled"`           // Enable throttling
+	TimeWindow       int    `yaml:"time_window"`       // Time window in minutes (default: 60)
+	MaxPushes        int    `yaml:"max_pushes"`        // Max pushes per time window (default: 1)
+	BatchChanges     bool   `yaml:"batch_changes"`     // Batch multiple changes (default: true)
+	BatchTimeout     int    `yaml:"batch_timeout"`     // Batch timeout in minutes (default: 5)
+	SkipIfNoChanges  bool   `yaml:"skip_if_no_changes"` // Skip push if no changes (default: true)
 }
 
 // Load loads configuration from YAML file or environment variables
@@ -150,6 +172,23 @@ func (c *Config) loadFromEnv() {
 		c.FieldMapping.DateFormat = "2006-01-02"
 	}
 
+	// Set default GitHub config
+	if c.GitHub.Branch == "" {
+		c.GitHub.Branch = "main"
+	}
+	if c.GitHub.CommitMessage == "" {
+		c.GitHub.CommitMessage = "Update: Automated publish from Notion webhook"
+	}
+	if c.GitHub.PushStrategy.TimeWindow == 0 {
+		c.GitHub.PushStrategy.TimeWindow = 60
+	}
+	if c.GitHub.PushStrategy.MaxPushes == 0 {
+		c.GitHub.PushStrategy.MaxPushes = 1
+	}
+	if c.GitHub.PushStrategy.BatchTimeout == 0 {
+		c.GitHub.PushStrategy.BatchTimeout = 5
+	}
+
 	// Override with environment variables if they exist
 	if value := os.Getenv("NOTION_API_KEY"); value != "" {
 		c.NotionAPIKey = value
@@ -168,6 +207,18 @@ func (c *Config) loadFromEnv() {
 	}
 	if value := os.Getenv("LOG_DIR"); value != "" {
 		c.LogConfig.Directory = value
+	}
+	if value := os.Getenv("GITHUB_REPO"); value != "" {
+		c.GitHub.Repository = value
+	}
+	if value := os.Getenv("GITHUB_TOKEN"); value != "" {
+		c.GitHub.Token = value
+	}
+	if value := os.Getenv("GITHUB_BRANCH"); value != "" {
+		c.GitHub.Branch = value
+	}
+	if value := os.Getenv("GITHUB_BASE_DIR"); value != "" {
+		c.GitHub.BaseDir = value
 	}
 }
 

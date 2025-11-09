@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"notion-blog/internal/config"
 	"notion-blog/internal/converter"
+	"notion-blog/internal/github"
 	"notion-blog/internal/logger"
 	"notion-blog/internal/models"
 	"notion-blog/internal/notion"
@@ -18,17 +19,31 @@ import (
 
 // WebhookHandler handles the Notion webhook endpoint
 type WebhookHandler struct {
-	notionClient *notion.NotionClient
-	config       *config.Config
-	logger       *logger.Logger
+	notionClient  *notion.NotionClient
+	config        *config.Config
+	logger        *logger.Logger
+	githubClient  *github.Client
+	pushManager   *github.PushManager
 }
 
 // NewWebhookHandler creates a new webhook handler
 func NewWebhookHandler(notionClient *notion.NotionClient, config *config.Config, logger *logger.Logger) *WebhookHandler {
+	var githubClient *github.Client
+	var pushManager *github.PushManager
+
+	// Initialize GitHub client if enabled
+	if config.GitHub.Enabled {
+		githubClient = github.NewClient(&config.GitHub)
+		pushManager = github.NewPushManager(&config.GitHub)
+		logger.Infof("GitHub push enabled for repository: %s", config.GitHub.Repository)
+	}
+
 	return &WebhookHandler{
 		notionClient: notionClient,
 		config:       config,
 		logger:       logger,
+		githubClient: githubClient,
+		pushManager:  pushManager,
 	}
 }
 
@@ -109,6 +124,28 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 	}
 
 	h.logger.Infof("Successfully saved markdown to: %s (page: %s)", filePath, webhook.Data.ID)
+
+	// Handle GitHub push (if enabled)
+	if h.githubClient != nil && h.pushManager != nil {
+		// Check if we should push based on strategy
+		shouldPush, reason, err := h.pushManager.ShouldPush()
+		if err != nil {
+			h.logger.Errorf("Error checking push strategy: %v", err)
+		} else if shouldPush {
+			// Push to GitHub
+			h.logger.Infof("Pushing changes to GitHub repository: %s", h.config.GitHub.Repository)
+			if err := h.githubClient.Push(); err != nil {
+				h.logger.Errorf("Error pushing to GitHub: %v", err)
+				h.logger.Warnf("GitHub push failed: %v", err)
+			} else {
+				h.logger.Infof("Successfully pushed to GitHub repository: %s", h.config.GitHub.Repository)
+				h.pushManager.RecordPush()
+			}
+		} else {
+			// Push is throttled or batched
+			h.logger.Infof("GitHub push skipped: %s", reason)
+		}
+	}
 
 	// Return success response
 	c.JSON(http.StatusOK, gin.H{

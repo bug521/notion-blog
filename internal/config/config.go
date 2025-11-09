@@ -42,6 +42,7 @@ type FieldMapping struct {
 	Cover       string `yaml:"cover"`        // Markdown field name for cover image (e.g., "cover")
 	IsPublish   string `yaml:"is_publish"`   // Markdown field name for draft status (default: "draft")
 	DateFormat  string `yaml:"date_format"`  // Date format for output (default: "2006-01-02")
+	AddTitleAsHeading bool `yaml:"add_title_as_heading"` // Add title as H1 heading in content (default: true)
 }
 
 // GitHubConfig holds GitHub repository push configuration
@@ -168,6 +169,9 @@ func (c *Config) loadFromEnv() {
 	}
 	if c.FieldMapping.DateFormat == "" {
 		c.FieldMapping.DateFormat = "2006-01-02"
+	}
+	if c.FieldMapping.AddTitleAsHeading {
+		c.FieldMapping.AddTitleAsHeading = true
 	}
 
 	// Set default GitHub config

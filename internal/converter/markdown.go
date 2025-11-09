@@ -318,8 +318,8 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 
 	content.WriteString("---\n\n")
 
-	// Add title
-	if meta.Title != "" {
+	// Add title as heading (optional)
+	if meta.Title != "" && fieldMapping.AddTitleAsHeading {
 		content.WriteString("# " + meta.Title + "\n\n")
 	}
 

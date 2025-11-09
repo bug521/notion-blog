@@ -67,6 +67,11 @@ field_mapping:
   # Date format for output (Go time format)
   date_format: "2006-01-02" # Format for date fields (e.g., "2006-01-02 15:04")
 
+  # Add title as H1 heading in content (true/false)
+  # Some SSGs like Hugo automatically add the title from front matter,
+  # so you may want to set this to false to avoid duplicate headings
+  add_title_as_heading: true
+
 # GitHub Repository Push Configuration
 # Automatically push changes to GitHub after converting Notion pages
 # This is useful for deploying to static site generators like Astro, Hugo, etc.

@@ -67,17 +67,14 @@ func BlockToMarkdown(block models.NotionBlock, imageMap ImageURLMap) string {
 	case "divider":
 		sb.WriteString("---\n\n")
 	case "image":
-		if files, ok := block.Image["files"].([]interface{}); ok && len(files) > 0 {
-			if fileMap, ok := files[0].(map[string]interface{}); ok {
-				if fileData, ok := fileMap["file"].(map[string]interface{}); ok {
-					if url, ok := fileData["url"].(string); ok {
-						// Try to use local image path if available, otherwise use original URL
-						if localPath, exists := imageMap[url]; exists {
-							sb.WriteString("![](" + localPath + ")\n\n")
-						} else {
-							sb.WriteString("![](" + url + ")\n\n")
-						}
-					}
+		// Image blocks have a "file" field (singular), not "files" (plural)
+		if fileData, ok := block.Image["file"].(map[string]interface{}); ok {
+			if url, ok := fileData["url"].(string); ok {
+				// Try to use local image path if available, otherwise use original URL
+				if localPath, exists := imageMap[url]; exists {
+					sb.WriteString("![](" + localPath + ")\n\n")
+				} else {
+					sb.WriteString("![](" + url + ")\n\n")
 				}
 			}
 		}
@@ -185,13 +182,10 @@ func collectImageURLs(blocks []models.NotionBlock) []string {
 	var urls []string
 	for _, block := range blocks {
 		if block.Type == "image" {
-			if files, ok := block.Image["files"].([]interface{}); ok && len(files) > 0 {
-				if fileMap, ok := files[0].(map[string]interface{}); ok {
-					if fileData, ok := fileMap["file"].(map[string]interface{}); ok {
-						if url, ok := fileData["url"].(string); ok {
-							urls = append(urls, url)
-						}
-					}
+			// Image blocks have a "file" field (singular), not "files" (plural)
+			if fileData, ok := block.Image["file"].(map[string]interface{}); ok {
+				if url, ok := fileData["url"].(string); ok {
+					urls = append(urls, url)
 				}
 			}
 		}
@@ -303,6 +297,15 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 		content.WriteString(fieldMapping.Category + ": \"" + strings.ReplaceAll(meta.Category, "\"", "\\\"") + "\"\n")
 	}
 
+	// Cover field - extract cover image from page properties
+	if fieldMapping.Cover != "" {
+		if coverURL, hasCover := extractCoverURL(page.Properties); hasCover {
+			if relPath, exists := imageMap[coverURL]; exists {
+				content.WriteString(fieldMapping.Cover + ": \"" + relPath + "\"\n")
+			}
+		}
+	}
+
 	// Slug field
 	if meta.Slug != "" && fieldMapping.Slug != "" {
 		content.WriteString(fieldMapping.Slug + ": \"" + meta.Slug + "\"\n")
@@ -318,13 +321,6 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 	// Add title
 	if meta.Title != "" {
 		content.WriteString("# " + meta.Title + "\n\n")
-	}
-
-	// Add cover image
-	if coverURL, hasCover := extractCoverURL(page.Properties); hasCover {
-		if relPath, exists := imageMap[coverURL]; exists {
-			content.WriteString("![](" + relPath + ")\n\n")
-		}
 	}
 
 	// Add blocks

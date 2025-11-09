@@ -38,6 +38,7 @@ type FieldMapping struct {
 	Description string `yaml:"description"`  // Markdown field name for description (default: "description")
 	Author      string `yaml:"author"`       // Markdown field name for author (default: empty, not output)
 	Category    string `yaml:"category"`     // Markdown field name for category (default: empty, not output)
+	Cover       string `yaml:"cover"`        // Markdown field name for cover image (e.g., "cover")
 	IsPublish   string `yaml:"is_publish"`   // Markdown field name for draft status (default: "draft")
 	DateFormat  string `yaml:"date_format"`  // Date format for output (default: "2006-01-02")
 }
@@ -138,6 +139,9 @@ func (c *Config) loadFromEnv() {
 	}
 	if c.FieldMapping.Description == "" {
 		c.FieldMapping.Description = "description"
+	}
+	if c.FieldMapping.Cover == "" {
+		c.FieldMapping.Cover = "cover"
 	}
 	if c.FieldMapping.IsPublish == "" {
 		c.FieldMapping.IsPublish = "draft"

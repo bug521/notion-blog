@@ -45,11 +45,10 @@ logs/
 .env.staging
 
 # Config files with real credentials
-# NOTE: Commit config.yaml with placeholder values (not real keys)
-# Use config-local.yaml or config.production.yaml for actual credentials
+# Use config.yaml for your actual configuration
+# Use config.yaml.example as a template
 config-local.yaml
 config.production.yaml
-config.yaml
 
 # Build artifacts
 build/

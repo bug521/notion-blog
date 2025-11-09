@@ -1,0 +1,49 @@
+# Notion Blog Configuration - Example Template
+# Copy this file to config.yaml and update the values
+
+# Notion API Key - Required
+# Get this from https://developers.notion.com/
+# Note: Keep this key secret and never commit it to version control
+notion_api_key: "YOUR_NOTION_API_KEY_HERE"
+
+# Output directory for generated markdown files
+# This is where the converted markdown files will be saved
+output_dir: "./content/posts"
+
+# Server port to listen on
+# Change this if port 8231 is already in use
+server_port: ":8231"
+
+# Logging configuration
+logging:
+  # Enable file logging (true/false)
+  enabled: true
+
+  # Directory to store log files
+  # Logs will be written to: info.log, warn.log, error.log
+  directory: "./logs"
+
+  # Maximum size of each log file in MB
+  # When a log file exceeds this size, it will be rotated
+  max_size_mb: 10
+
+  # Maximum number of log files to keep
+  # Old log files will be deleted after this number
+  max_files: 5
+
+  # Also log to console (true/false)
+  # If true, logs will appear in both file and console
+  console: true
+
+  # Log level: info, warn, or error
+  # Only logs at this level and above will be written
+  level: "info"
+
+# Environment Variables Override
+# You can also set these values via environment variables:
+# - NOTION_API_KEY
+# - OUTPUT_DIR
+# - PORT
+# - LOG_LEVEL
+# - LOG_DIR
+# Environment variables take precedence over config file values

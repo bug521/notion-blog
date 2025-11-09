@@ -29,14 +29,16 @@ type LogConfig struct {
 
 // FieldMapping holds Notion to static site field mappings
 type FieldMapping struct {
-	Title       string `yaml:"title"`        // Notion field name for title
-	Slug        string `yaml:"slug"`         // Notion field name for slug
-	Tags        string `yaml:"tags"`         // Notion field name for tags
-	Date        string `yaml:"date"`         // Notion field name for date
-	Excerpt     string `yaml:"excerpt"`      // Notion field name for excerpt
-	IsPublish   string `yaml:"is_publish"`   // Notion field name for publish status
-	DraftField  string `yaml:"draft_field"`  // Static site field name for draft status
-	Template    string `yaml:"template"`     // Template name: astro, hugo, custom
+	Title       string `yaml:"title"`        // Markdown field name for title (default: "title")
+	Slug        string `yaml:"slug"`         // Markdown field name for slug (default: "slug")
+	PublishDate string `yaml:"publish_date"` // Markdown field name for publish date (default: "pubDate")
+	UpdateAt    string `yaml:"update_at"`    // Markdown field name for update time (default: empty, not output)
+	Tags        string `yaml:"tags"`         // Markdown field name for tags (default: "tags")
+	Description string `yaml:"description"`  // Markdown field name for description (default: "description")
+	Author      string `yaml:"author"`       // Markdown field name for author (default: empty, not output)
+	Category    string `yaml:"category"`     // Markdown field name for category (default: empty, not output)
+	IsPublish   string `yaml:"is_publish"`   // Markdown field name for draft status (default: "draft")
+	DateFormat  string `yaml:"date_format"`  // Date format for output (default: "2006-01-02")
 }
 
 // Load loads configuration from YAML file or environment variables
@@ -117,35 +119,27 @@ func (c *Config) loadFromEnv() {
 		c.LogConfig.Level = "info"
 	}
 
-	// Set default field mapping (Astro template)
-	if c.FieldMapping.Template == "" {
-		c.FieldMapping.Template = "astro"
-	}
+	// Set default field mapping
 	if c.FieldMapping.Title == "" {
-		c.FieldMapping.Title = "Title"
+		c.FieldMapping.Title = "title"
 	}
 	if c.FieldMapping.Slug == "" {
-		c.FieldMapping.Slug = "Slug"
+		c.FieldMapping.Slug = "slug"
+	}
+	if c.FieldMapping.PublishDate == "" {
+		c.FieldMapping.PublishDate = "pubDate"
 	}
 	if c.FieldMapping.Tags == "" {
-		c.FieldMapping.Tags = "Tags"
+		c.FieldMapping.Tags = "tags"
 	}
-	if c.FieldMapping.Date == "" {
-		c.FieldMapping.Date = "PublishDate"
-	}
-	if c.FieldMapping.Excerpt == "" {
-		c.FieldMapping.Excerpt = "Excerpt"
+	if c.FieldMapping.Description == "" {
+		c.FieldMapping.Description = "description"
 	}
 	if c.FieldMapping.IsPublish == "" {
-		c.FieldMapping.IsPublish = "IsPublish"
+		c.FieldMapping.IsPublish = "draft"
 	}
-	if c.FieldMapping.DraftField == "" {
-		// Use template-appropriate draft field name
-		if c.FieldMapping.Template == "hugo" {
-			c.FieldMapping.DraftField = "draft"
-		} else {
-			c.FieldMapping.DraftField = "draft" // Astro also uses 'draft'
-		}
+	if c.FieldMapping.DateFormat == "" {
+		c.FieldMapping.DateFormat = "2006-01-02"
 	}
 
 	// Override with environment variables if they exist

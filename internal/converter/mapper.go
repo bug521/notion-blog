@@ -16,29 +16,39 @@ func NewFieldMapper(fieldMapping *config.FieldMapping) *FieldMapper {
 	}
 }
 
+// Metadata holds extracted page metadata
+type Metadata struct {
+	Title       string
+	Slug        string
+	PublishDate string
+	UpdateAt    string
+	Tags        string
+	Description string
+	Author      string
+	Category    string
+	Draft       bool
+}
+
 // ExtractMetadata extracts all metadata using configured field mappings
-func (m *FieldMapper) ExtractMetadata(page map[string]interface{}) (title, slug, tags, date, excerpt string, draft bool) {
+func (m *FieldMapper) ExtractMetadata(page map[string]interface{}) Metadata {
 	properties, _ := page["properties"].(map[string]interface{})
 
-	// Extract title using configured field name
-	title = m.extractTitle(properties)
-	// Extract slug using configured field name
-	slug = m.extractSlug(properties)
-	// Extract tags using configured field name
-	tags = m.extractTags(properties)
-	// Extract date using configured field name
-	date = m.extractDate(properties)
-	// Extract excerpt using configured field name
-	excerpt = m.extractExcerpt(properties)
-	// Extract publish status using configured field name
-	draft = m.extractDraft(properties)
-
-	return
+	return Metadata{
+		Title:       m.extractTitle(properties),
+		Slug:        m.extractSlug(properties),
+		PublishDate: m.extractPublishDate(properties),
+		UpdateAt:    m.extractUpdateAt(properties),
+		Tags:        m.extractTags(properties),
+		Description: m.extractDescription(properties),
+		Author:      m.extractAuthor(properties),
+		Category:    m.extractCategory(properties),
+		Draft:       m.extractDraft(properties),
+	}
 }
 
 // extractTitle extracts title from properties
 func (m *FieldMapper) extractTitle(properties map[string]interface{}) string {
-	if titleProp, ok := properties[m.config.Title]; ok {
+	if titleProp, ok := properties["Title"]; ok {
 		if titleArray, ok := titleProp.(map[string]interface{})["title"].([]interface{}); ok && len(titleArray) > 0 {
 			if richText, ok := titleArray[0].(map[string]interface{})["plain_text"].(string); ok {
 				return richText
@@ -50,7 +60,7 @@ func (m *FieldMapper) extractTitle(properties map[string]interface{}) string {
 
 // extractSlug extracts slug from properties
 func (m *FieldMapper) extractSlug(properties map[string]interface{}) string {
-	if slugProp, ok := properties[m.config.Slug]; ok {
+	if slugProp, ok := properties["Slug"]; ok {
 		if richTextArray, ok := slugProp.(map[string]interface{})["rich_text"].([]interface{}); ok && len(richTextArray) > 0 {
 			if richText, ok := richTextArray[0].(map[string]interface{})["plain_text"].(string); ok {
 				return richText
@@ -60,9 +70,31 @@ func (m *FieldMapper) extractSlug(properties map[string]interface{}) string {
 	return ""
 }
 
+// extractPublishDate extracts publish date from properties
+func (m *FieldMapper) extractPublishDate(properties map[string]interface{}) string {
+	if dateProp, ok := properties["PublishDate"]; ok {
+		if dateMap, ok := dateProp.(map[string]interface{})["date"].(map[string]interface{}); ok {
+			if start, ok := dateMap["start"].(string); ok {
+				return start
+			}
+		}
+	}
+	return ""
+}
+
+// extractUpdateAt extracts update time from properties
+func (m *FieldMapper) extractUpdateAt(properties map[string]interface{}) string {
+	if updateProp, ok := properties["UpdateAt"]; ok {
+		if updateTime, ok := updateProp.(map[string]interface{})["last_edited_time"].(string); ok {
+			return updateTime
+		}
+	}
+	return ""
+}
+
 // extractTags extracts tags from properties
 func (m *FieldMapper) extractTags(properties map[string]interface{}) string {
-	if tagsProp, ok := properties[m.config.Tags]; ok {
+	if tagsProp, ok := properties["Tags"]; ok {
 		if tagsArray, ok := tagsProp.(map[string]interface{})["multi_select"].([]interface{}); ok {
 			var tagList []string
 			for _, tag := range tagsArray {
@@ -78,22 +110,10 @@ func (m *FieldMapper) extractTags(properties map[string]interface{}) string {
 	return ""
 }
 
-// extractDate extracts date from properties
-func (m *FieldMapper) extractDate(properties map[string]interface{}) string {
-	if dateProp, ok := properties[m.config.Date]; ok {
-		if dateMap, ok := dateProp.(map[string]interface{})["date"].(map[string]interface{}); ok {
-			if start, ok := dateMap["start"].(string); ok {
-				return start
-			}
-		}
-	}
-	return ""
-}
-
-// extractExcerpt extracts excerpt from properties
-func (m *FieldMapper) extractExcerpt(properties map[string]interface{}) string {
-	if excerptProp, ok := properties[m.config.Excerpt]; ok {
-		if richTextArray, ok := excerptProp.(map[string]interface{})["rich_text"].([]interface{}); ok && len(richTextArray) > 0 {
+// extractDescription extracts description from properties
+func (m *FieldMapper) extractDescription(properties map[string]interface{}) string {
+	if descProp, ok := properties["Description"]; ok {
+		if richTextArray, ok := descProp.(map[string]interface{})["rich_text"].([]interface{}); ok && len(richTextArray) > 0 {
 			if richText, ok := richTextArray[0].(map[string]interface{})["plain_text"].(string); ok {
 				return richText
 			}
@@ -102,9 +122,35 @@ func (m *FieldMapper) extractExcerpt(properties map[string]interface{}) string {
 	return ""
 }
 
+// extractAuthor extracts author from properties
+func (m *FieldMapper) extractAuthor(properties map[string]interface{}) string {
+	if authorProp, ok := properties["Author"]; ok {
+		if people, ok := authorProp.(map[string]interface{})["people"].([]interface{}); ok && len(people) > 0 {
+			if person, ok := people[0].(map[string]interface{}); ok {
+				if name, ok := person["name"].(string); ok {
+					return name
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// extractCategory extracts category from properties
+func (m *FieldMapper) extractCategory(properties map[string]interface{}) string {
+	if catProp, ok := properties["Category"]; ok {
+		if sel, ok := catProp.(map[string]interface{})["select"].(map[string]interface{}); ok {
+			if name, ok := sel["name"].(string); ok {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
 // extractDraft extracts draft status from properties
 func (m *FieldMapper) extractDraft(properties map[string]interface{}) bool {
-	if isPublishProp, ok := properties[m.config.IsPublish]; ok {
+	if isPublishProp, ok := properties["IsPublish"]; ok {
 		if checkbox, ok := isPublishProp.(map[string]interface{})["checkbox"].(bool); ok {
 			// IsPublish=false means draft (not published yet)
 			// IsPublish=true means not draft (published)

@@ -168,26 +168,38 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 	mapper := NewFieldMapper(fieldMapping)
 
 	// Get metadata using configured field mappings
-	title, slug, tags, date, excerpt, draft := mapper.ExtractMetadata(page.Properties)
+	meta := mapper.ExtractMetadata(page.Properties)
 
 	// Generate front matter
 	content.WriteString("---\n")
-	content.WriteString("title: \"" + strings.ReplaceAll(title, "\"", "\\\"") + "\"\n")
 
-	// Add date field
-	if date != "" {
-		// Parse and reformat date
-		if parsedTime, err := time.Parse(time.RFC3339, date); err == nil {
-			content.WriteString("pubDate: " + parsedTime.Format("2006-01-02") + "\n")
+	// Title field (always present if not empty)
+	if meta.Title != "" && fieldMapping.Title != "" {
+		content.WriteString(fieldMapping.Title + ": \"" + strings.ReplaceAll(meta.Title, "\"", "\\\"") + "\"\n")
+	}
+
+	// Publish date field
+	if meta.PublishDate != "" && fieldMapping.PublishDate != "" {
+		if parsedTime, err := time.Parse(time.RFC3339, meta.PublishDate); err == nil {
+			content.WriteString(fieldMapping.PublishDate + ": " + parsedTime.Format(fieldMapping.DateFormat) + "\n")
 		} else {
-			content.WriteString("pubDate: " + date + "\n")
+			content.WriteString(fieldMapping.PublishDate + ": " + meta.PublishDate + "\n")
 		}
 	}
 
-	// Add tags field
-	if tags != "" {
-		tagList := strings.Split(tags, ", ")
-		content.WriteString("tags: [" + strings.Join(func() []string {
+	// Update time field (optional)
+	if meta.UpdateAt != "" && fieldMapping.UpdateAt != "" {
+		if parsedTime, err := time.Parse(time.RFC3339, meta.UpdateAt); err == nil {
+			content.WriteString(fieldMapping.UpdateAt + ": " + parsedTime.Format(fieldMapping.DateFormat) + "\n")
+		} else {
+			content.WriteString(fieldMapping.UpdateAt + ": " + meta.UpdateAt + "\n")
+		}
+	}
+
+	// Tags field
+	if meta.Tags != "" && fieldMapping.Tags != "" {
+		tagList := strings.Split(meta.Tags, ", ")
+		content.WriteString(fieldMapping.Tags + ": [" + strings.Join(func() []string {
 			var result []string
 			for _, tag := range tagList {
 				result = append(result, "\""+strings.ReplaceAll(tag, "\"", "\\\"")+"\"")
@@ -196,24 +208,37 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 		}(), ", ") + "]\n")
 	}
 
-	// Add description field
-	if excerpt != "" {
-		content.WriteString("description: \"" + strings.ReplaceAll(excerpt, "\"", "\\\"") + "\"\n")
+	// Description field
+	if meta.Description != "" && fieldMapping.Description != "" {
+		content.WriteString(fieldMapping.Description + ": \"" + strings.ReplaceAll(meta.Description, "\"", "\\\"") + "\"\n")
 	}
 
-	// Add slug field
-	if slug != "" {
-		content.WriteString("slug: \"" + slug + "\"\n")
+	// Author field (optional)
+	if meta.Author != "" && fieldMapping.Author != "" {
+		content.WriteString(fieldMapping.Author + ": \"" + strings.ReplaceAll(meta.Author, "\"", "\\\"") + "\"\n")
 	}
 
-	// Add draft field using configured field name
-	if draft {
-		content.WriteString(fieldMapping.DraftField + ": true\n")
+	// Category field (optional)
+	if meta.Category != "" && fieldMapping.Category != "" {
+		content.WriteString(fieldMapping.Category + ": \"" + strings.ReplaceAll(meta.Category, "\"", "\\\"") + "\"\n")
 	}
+
+	// Slug field
+	if meta.Slug != "" && fieldMapping.Slug != "" {
+		content.WriteString(fieldMapping.Slug + ": \"" + meta.Slug + "\"\n")
+	}
+
+	// Draft field (only if page is a draft)
+	if meta.Draft && fieldMapping.IsPublish != "" {
+		content.WriteString(fieldMapping.IsPublish + ": true\n")
+	}
+
 	content.WriteString("---\n\n")
 
 	// Add title
-	content.WriteString("# " + title + "\n\n")
+	if meta.Title != "" {
+		content.WriteString("# " + meta.Title + "\n\n")
+	}
 
 	// Add blocks
 	for _, block := range blocks {

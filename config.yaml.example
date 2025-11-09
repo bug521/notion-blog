@@ -40,24 +40,26 @@ logging:
   level: "info"
 
 # Field Mapping Configuration
-# Map Notion database fields to static site fields
+# Map webhook data fields to markdown front matter fields
 field_mapping:
-  # Template: astro, hugo, or custom
-  # This determines default field names and behavior
-  template: "astro"
+  # Markdown field names (leave empty to skip outputting the field)
+  # Webhook data is fixed: Title, Slug, PublishDate, UpdateAt, Tags, Description, Author, Category, IsPublish
 
-  # Notion field names (customize to match your database)
-  # These are the property names in your Notion database
-  title: "Title"         # Notion property for page title
-  slug: "Slug"           # Notion property for URL slug
-  tags: "Tags"           # Notion property for tags (multi-select)
-  date: "PublishDate"    # Notion property for publish date
-  excerpt: "Excerpt"     # Notion property for description/excerpt
-  is_publish: "IsPublish" # Notion property for publish status (checkbox)
+  # Required fields (default values work for most cases)
+  title: "title"         # Markdown field for page title
+  slug: "slug"           # Markdown field for URL slug
+  publish_date: "pubDate" # Markdown field for publish date
+  tags: "tags"           # Markdown field for tags
+  description: "description" # Markdown field for description
+  is_publish: "draft"    # Markdown field for draft status (only shows if draft=true)
 
-  # Static site field names
-  # These appear in your generated markdown front matter
-  draft_field: "draft"   # Field name for draft status
+  # Optional fields (leave empty to skip outputting)
+  update_at: ""          # Markdown field for update time (e.g., "updated")
+  author: ""             # Markdown field for author (e.g., "author")
+  category: ""           # Markdown field for category (e.g., "category")
+
+  # Date format for output (Go time format)
+  date_format: "2006-01-02" # Format for date fields (e.g., "2006-01-02 15:04")
 
 # Environment Variables Override
 # You can also set these values via environment variables:

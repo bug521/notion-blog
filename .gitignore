@@ -47,6 +47,7 @@ logs/
 # Config files with real credentials
 # Use config.yaml for your actual configuration
 # Use config.yaml.example as a template
+config.yaml
 config-local.yaml
 config.production.yaml
 

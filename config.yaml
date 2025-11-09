@@ -10,3 +10,23 @@ output_dir: "./content/posts"
 
 # Server port to listen on
 server_port: ":8231"
+
+# Logging configuration
+logging:
+  # Enable file logging
+  enabled: true
+
+  # Directory to store log files
+  directory: "./logs"
+
+  # Maximum size of each log file in MB
+  max_size_mb: 10
+
+  # Maximum number of log files to keep
+  max_files: 5
+
+  # Also log to console
+  console: true
+
+  # Log level: info, warn, error
+  level: "info"

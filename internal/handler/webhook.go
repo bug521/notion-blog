@@ -2,7 +2,7 @@ package handler
 
 import (
 	"encoding/json"
-	"log"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"notion-blog/internal/config"
 	"notion-blog/internal/converter"
+	"notion-blog/internal/logger"
 	"notion-blog/internal/models"
 	"notion-blog/internal/notion"
 	"notion-blog/internal/utils"
@@ -19,13 +20,15 @@ import (
 type WebhookHandler struct {
 	notionClient *notion.NotionClient
 	config       *config.Config
+	logger       *logger.Logger
 }
 
 // NewWebhookHandler creates a new webhook handler
-func NewWebhookHandler(notionClient *notion.NotionClient, config *config.Config) *WebhookHandler {
+func NewWebhookHandler(notionClient *notion.NotionClient, config *config.Config, logger *logger.Logger) *WebhookHandler {
 	return &WebhookHandler{
 		notionClient: notionClient,
 		config:       config,
+		logger:       logger,
 	}
 }
 
@@ -34,7 +37,7 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 	// Read JSON body
 	jsonBytes, err := c.GetRawData()
 	if err != nil {
-		log.Printf("Error reading request body: %v", err)
+		h.logger.Errorf("Error reading request body: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"status":  "error",
 			"message": "Failed to read request body",
@@ -42,10 +45,13 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 		return
 	}
 
+	// Store the raw JSON for logging
+	webhookJSON := string(jsonBytes)
+
 	// Parse webhook payload
 	var webhook models.NotionWebhook
 	if err := json.Unmarshal(jsonBytes, &webhook); err != nil {
-		log.Printf("Error parsing JSON: %v", err)
+		h.logger.Errorf("Error parsing JSON: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"status":  "error",
 			"message": "Invalid JSON",
@@ -53,12 +59,16 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 		return
 	}
 
-	log.Printf("Received webhook for page: %s", webhook.Data.ID)
+	// Log the complete webhook data
+	action := h.getActionFromSource(webhook.Source.Type)
+	h.logger.LogWebhook(webhookJSON, webhook.Data.ID, action)
+
+	h.logger.Infof("Processing webhook for page: %s", webhook.Data.ID)
 
 	// Get page blocks
 	blocks, err := h.notionClient.GetPageBlocks(webhook.Data.ID)
 	if err != nil {
-		log.Printf("Error fetching blocks: %v", err)
+		h.logger.Errorf("Error fetching blocks for page %s: %v", webhook.Data.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",
 			"message": "Failed to fetch page blocks from Notion",
@@ -66,18 +76,20 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 		return
 	}
 
-	log.Printf("Fetched %d blocks", len(blocks))
+	h.logger.Infof("Successfully fetched %d blocks from page %s", len(blocks), webhook.Data.ID)
 
 	// Generate markdown
 	markdownContent, err := converter.GenerateMarkdownFile(webhook.Data, blocks, h.notionClient)
 	if err != nil {
-		log.Printf("Error generating markdown: %v", err)
+		h.logger.Errorf("Error generating markdown for page %s: %v", webhook.Data.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",
 			"message": "Failed to generate markdown",
 		})
 		return
 	}
+
+	h.logger.Infof("Successfully generated markdown for page %s", webhook.Data.ID)
 
 	// Get slug for filename
 	_, slug, _, _, _ := converter.ExtractPageMetadata(webhook.Data)
@@ -88,7 +100,7 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 	// Save to file
 	filePath := filepath.Join(h.config.OutputDir, slug+".md")
 	if err := utils.SaveToFile(markdownContent, filePath); err != nil {
-		log.Printf("Error saving file: %v", err)
+		h.logger.Errorf("Error saving file %s for page %s: %v", filePath, webhook.Data.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",
 			"message": "Failed to save markdown file",
@@ -96,7 +108,7 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 		return
 	}
 
-	log.Printf("Successfully saved markdown to: %s", filePath)
+	h.logger.Infof("Successfully saved markdown to: %s (page: %s)", filePath, webhook.Data.ID)
 
 	// Return success response
 	c.JSON(http.StatusOK, gin.H{
@@ -105,4 +117,18 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 		"filePath": filePath,
 		"pageID":   webhook.Data.ID,
 	})
+}
+
+// getActionFromSource determines the action type from source
+func (h *WebhookHandler) getActionFromSource(sourceType string) string {
+	switch sourceType {
+	case "automation":
+		return "automation_triggered"
+	case "webhook":
+		return "webhook_received"
+	case "manual":
+		return "manual_update"
+	default:
+		return fmt.Sprintf("unknown_source:%s", sourceType)
+	}
 }

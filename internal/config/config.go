@@ -10,9 +10,20 @@ import (
 
 // Config holds application configuration
 type Config struct {
-	NotionAPIKey string `yaml:"notion_api_key"`
-	OutputDir    string `yaml:"output_dir"`
-	ServerPort   string `yaml:"server_port"`
+	NotionAPIKey string     `yaml:"notion_api_key"`
+	OutputDir    string     `yaml:"output_dir"`
+	ServerPort   string     `yaml:"server_port"`
+	LogConfig    LogConfig  `yaml:"logging"`
+}
+
+// LogConfig holds logging configuration
+type LogConfig struct {
+	Enabled   bool   `yaml:"enabled"`
+	Directory string `yaml:"directory"`
+	MaxSize   int64  `yaml:"max_size_mb"`
+	MaxFiles  int    `yaml:"max_files"`
+	Console   bool   `yaml:"console"`
+	Level     string `yaml:"level"`
 }
 
 // Load loads configuration from YAML file or environment variables
@@ -79,6 +90,20 @@ func (c *Config) loadFromEnv() {
 		c.ServerPort = ":8231"
 	}
 
+	// Set default logging config
+	if c.LogConfig.Directory == "" {
+		c.LogConfig.Directory = "./logs"
+	}
+	if c.LogConfig.MaxSize == 0 {
+		c.LogConfig.MaxSize = 10 // 10MB default
+	}
+	if c.LogConfig.MaxFiles == 0 {
+		c.LogConfig.MaxFiles = 5
+	}
+	if c.LogConfig.Level == "" {
+		c.LogConfig.Level = "info"
+	}
+
 	// Override with environment variables if they exist
 	if value := os.Getenv("NOTION_API_KEY"); value != "" {
 		c.NotionAPIKey = value
@@ -88,6 +113,12 @@ func (c *Config) loadFromEnv() {
 	}
 	if value := os.Getenv("PORT"); value != "" {
 		c.ServerPort = value
+	}
+	if value := os.Getenv("LOG_LEVEL"); value != "" {
+		c.LogConfig.Level = value
+	}
+	if value := os.Getenv("LOG_DIR"); value != "" {
+		c.LogConfig.Directory = value
 	}
 }
 

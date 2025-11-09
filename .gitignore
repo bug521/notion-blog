@@ -49,7 +49,7 @@ logs/
 # Use config-local.yaml or config.production.yaml for actual credentials
 config-local.yaml
 config.production.yaml
-!config.yaml
+config.yaml
 
 # Build artifacts
 build/
@@ -58,3 +58,7 @@ dist/
 # Temporary files
 tmp/
 temp/
+
+
+// Claude directory
+.claude

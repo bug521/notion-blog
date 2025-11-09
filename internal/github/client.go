@@ -127,21 +127,39 @@ func (c *Client) hasStagedChanges() bool {
 func (c *Client) gitAdd(pattern string) error {
 	cmd := exec.Command("git", "add", pattern)
 	cmd.Dir = c.config.BaseDir
-	return cmd.Run()
+
+	// Get detailed error output
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git add failed: %s: %w", string(output), err)
+	}
+	return nil
 }
 
 // gitCommit commits staged changes
 func (c *Client) gitCommit(message string) error {
 	cmd := exec.Command("git", "commit", "-m", message)
 	cmd.Dir = c.config.BaseDir
-	return cmd.Run()
+
+	// Get detailed error output
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git commit failed: %s: %w", string(output), err)
+	}
+	return nil
 }
 
 // gitPush pushes to GitHub using existing SSH remote
 func (c *Client) gitPush() error {
 	cmd := exec.Command("git", "push", "origin", c.config.Branch)
 	cmd.Dir = c.config.BaseDir
-	return cmd.Run()
+
+	// Get detailed error output
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git push failed: %s: %w", string(output), err)
+	}
+	return nil
 }
 
 // formatCommitMessage formats the commit message

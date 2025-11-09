@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"notion-blog/internal/models"
@@ -28,39 +29,106 @@ func NewNotionClient(apiKey string) *NotionClient {
 	}
 }
 
-// GetBlockChildren retrieves children blocks of a block
+// GetBlockChildren retrieves children blocks of a block with pagination support
 func (c *NotionClient) GetBlockChildren(blockID string) ([]models.NotionBlock, error) {
-	url := fmt.Sprintf("%s/blocks/%s/children", c.BaseURL, blockID)
+	var allBlocks []models.NotionBlock
+	var nextCursor string
+	maxRetries := 3
+	retryDelay := 500 * time.Millisecond
 
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, err
+	for {
+		// Build URL with query parameters
+		baseURL := fmt.Sprintf("%s/blocks/%s/children", c.BaseURL, blockID)
+		if nextCursor != "" {
+			u, err := url.Parse(baseURL)
+			if err != nil {
+				return nil, err
+			}
+			q := u.Query()
+			q.Set("page_size", "100")
+			q.Set("start_cursor", nextCursor)
+			u.RawQuery = q.Encode()
+			baseURL = u.String()
+		}
+
+		req, err := http.NewRequest("GET", baseURL, nil)
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Authorization", "Bearer "+c.APIKey)
+		req.Header.Set("Notion-Version", "2022-06-28")
+		req.Header.Set("Content-Type", "application/json")
+
+		// Execute request with retry logic
+		var resp *http.Response
+		for attempt := 0; attempt < maxRetries; attempt++ {
+			resp, err = c.Client.Do(req)
+			if err == nil && resp.StatusCode == http.StatusOK {
+				break
+			}
+			if attempt < maxRetries-1 {
+				time.Sleep(retryDelay)
+				retryDelay *= 2 // Exponential backoff
+			}
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("HTTP request failed: %w", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			body, _ := io.ReadAll(resp.Body)
+			return nil, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
+		}
+
+		var blocksResp models.BlocksResponse
+		if err := json.NewDecoder(resp.Body).Decode(&blocksResp); err != nil {
+			return nil, err
+		}
+
+		// Append results
+		allBlocks = append(allBlocks, blocksResp.Results...)
+
+		// Check if there are more pages
+		if !blocksResp.HasMore {
+			break
+		}
+
+		// Extract next cursor
+		if blocksResp.NextCursor != nil {
+			nextCursor = blocksResp.NextCursor.(string)
+		} else {
+			break
+		}
+
+		// Add delay between requests to avoid rate limiting
+		time.Sleep(200 * time.Millisecond)
 	}
 
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
-	req.Header.Set("Notion-Version", "2022-06-28")
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := c.Client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	var blocksResp models.BlocksResponse
-	if err := json.NewDecoder(resp.Body).Decode(&blocksResp); err != nil {
-		return nil, err
-	}
-
-	return blocksResp.Results, nil
+	return allBlocks, nil
 }
 
-// GetPageBlocks retrieves all blocks for a page
+// GetPageBlocks retrieves all blocks for a page with pagination support
 func (c *NotionClient) GetPageBlocks(pageID string) ([]models.NotionBlock, error) {
-	return c.GetBlockChildren(pageID)
+	// Get top-level blocks
+	blocks, err := c.GetBlockChildren(pageID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Get children blocks for blocks that have children
+	for i := range blocks {
+		if blocks[i].HasChildren {
+			children, err := c.GetBlockChildren(blocks[i].ID)
+			if err != nil {
+				// Log error but continue processing other blocks
+				continue
+			}
+			blocks[i].Children = children
+		}
+	}
+
+	return blocks, nil
 }

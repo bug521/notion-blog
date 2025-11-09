@@ -15,8 +15,15 @@ import (
 type ImageURLMap map[string]string
 
 // BlockToMarkdown converts a Notion block to Markdown
+// BlockToMarkdown converts a Notion block to markdown with nesting support
 func BlockToMarkdown(block models.NotionBlock, imageMap ImageURLMap) string {
+	return blockToMarkdownWithIndent(block, imageMap, 0)
+}
+
+// blockToMarkdownWithIndent converts a Notion block to markdown with indentation for nesting
+func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, level int) string {
 	var sb strings.Builder
+	indent := strings.Repeat("  ", level) // 2 spaces per level
 
 	switch block.Type {
 	case "heading_1":
@@ -37,19 +44,19 @@ func BlockToMarkdown(block models.NotionBlock, imageMap ImageURLMap) string {
 		}
 	case "bulleted_list_item":
 		if content := extractRichText(block.BulletedListItem["rich_text"]); content != "" {
-			sb.WriteString("- " + content + "\n")
+			sb.WriteString(indent + "- " + content + "\n")
 		}
 	case "numbered_list_item":
 		if content := extractRichText(block.NumberedListItem["rich_text"]); content != "" {
-			sb.WriteString("1. " + content + "\n")
+			sb.WriteString(indent + "1. " + content + "\n")
 		}
 	case "to_do":
 		content := extractRichText(block.ToDo["rich_text"])
 		checked := block.ToDo["checked"]
 		if checked != nil && checked.(bool) {
-			sb.WriteString("- [x] " + content + "\n")
+			sb.WriteString(indent + "- [x] " + content + "\n")
 		} else {
-			sb.WriteString("- [ ] " + content + "\n")
+			sb.WriteString(indent + "- [ ] " + content + "\n")
 		}
 	case "code":
 		if content := extractRichText(block.Code["rich_text"]); content != "" {
@@ -79,6 +86,14 @@ func BlockToMarkdown(block models.NotionBlock, imageMap ImageURLMap) string {
 			}
 		}
 	}
+
+	// Handle children blocks for nested lists
+	if len(block.Children) > 0 {
+		for _, child := range block.Children {
+			sb.WriteString(blockToMarkdownWithIndent(child, imageMap, level+1))
+		}
+	}
+
 	return sb.String()
 }
 
@@ -326,16 +341,6 @@ func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, n
 	// Add blocks
 	for _, block := range blocks {
 		content.WriteString(BlockToMarkdown(block, imageMap))
-
-		// Recursively handle children
-		if block.HasChildren {
-			childBlocks, err := notionClient.GetBlockChildren(block.ID)
-			if err == nil {
-				for _, childBlock := range childBlocks {
-					content.WriteString(BlockToMarkdown(childBlock, imageMap))
-				}
-			}
-		}
 	}
 
 	return content.String(), nil

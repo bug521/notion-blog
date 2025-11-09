@@ -17,7 +17,7 @@ type PushManager struct {
 	pushCount     int
 	pendingChanges bool
 	batchTimer    *time.Timer
- mutex         sync.Mutex
+	mutex         sync.Mutex
 	stateFile     string
 }
 
@@ -135,8 +135,9 @@ func (pm *PushManager) startBatchTimer() {
 		pm.mutex.Lock()
 		defer pm.mutex.Unlock()
 
-		// Timer fired, pending changes are ready to be pushed
-		pm.pendingChanges = false
+		// Timer fired, batch timeout reached
+		// Clear the timer - pendingChanges remains true
+		// This will be picked up by the next ShouldPush() call or webhook trigger
 		pm.batchTimer = nil
 	})
 }

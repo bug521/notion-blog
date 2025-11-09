@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"notion-blog/internal/config"
@@ -36,6 +37,32 @@ func NewWebhookHandler(notionClient *notion.NotionClient, config *config.Config,
 		githubClient = github.NewClient(&config.GitHub)
 		pushManager = github.NewPushManager(&config.GitHub)
 		logger.Infof("GitHub push enabled for base directory: %s", config.GitHub.BaseDir)
+
+		// Start background goroutine to check for pending changes
+		// This ensures batch timeouts are handled even without new webhooks
+		go func() {
+			ticker := time.NewTicker(30 * time.Second) // Check every 30 seconds
+			defer ticker.Stop()
+
+			for {
+				select {
+				case <-ticker.C:
+					// Check if we have pending changes and should push
+					if pushManager.HasPendingChanges() {
+						shouldPush, _, err := pushManager.ShouldPush()
+						if err == nil && shouldPush {
+							logger.Infof("Background check: pushing pending changes")
+							if err := githubClient.Push(); err != nil {
+								logger.Errorf("Error pushing pending changes: %v", err)
+							} else {
+								logger.Infof("Successfully pushed pending changes")
+								pushManager.RecordPush()
+							}
+						}
+					}
+				}
+			}
+		}()
 	}
 
 	return &WebhookHandler{

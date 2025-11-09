@@ -1,0 +1,102 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"gopkg.in/yaml.v2"
+)
+
+// Config holds application configuration
+type Config struct {
+	NotionAPIKey string `yaml:"notion_api_key"`
+	OutputDir    string `yaml:"output_dir"`
+	ServerPort   string `yaml:"server_port"`
+}
+
+// Load loads configuration from YAML file or environment variables
+func Load() (*Config, error) {
+	config := &Config{}
+
+	// Try to load from config.yaml
+	if err := config.loadFromFile(); err == nil {
+		// Successfully loaded from file
+		// Override with environment variables if they exist
+		config.loadFromEnv()
+		return config, nil
+	}
+
+	// If file doesn't exist or failed to load, use environment variables or defaults
+	config.loadFromEnv()
+	return config, nil
+}
+
+// loadFromFile loads configuration from YAML file
+func (c *Config) loadFromFile() error {
+	// Try different config file paths in order of preference
+	configPaths := []string{
+		"./config.yaml",
+		"./config/config.yaml",
+		"/etc/notion-blog/config.yaml",
+		"~/.notion-blog/config.yaml",
+	}
+
+	for _, path := range configPaths {
+		// Expand home directory
+		if path[0] == '~' {
+			homeDir, err := os.UserHomeDir()
+			if err != nil {
+				continue
+			}
+			path = filepath.Join(homeDir, path[2:])
+		}
+
+		// Read file
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+
+		// Parse YAML
+		if err := yaml.Unmarshal(data, c); err != nil {
+			return fmt.Errorf("failed to parse config file %s: %w", path, err)
+		}
+
+		return nil
+	}
+
+	return fmt.Errorf("no config file found")
+}
+
+// loadFromEnv loads configuration from environment variables (for override)
+func (c *Config) loadFromEnv() {
+	// Set defaults first
+	if c.OutputDir == "" {
+		c.OutputDir = "./content/posts"
+	}
+	if c.ServerPort == "" {
+		c.ServerPort = ":8231"
+	}
+
+	// Override with environment variables if they exist
+	if value := os.Getenv("NOTION_API_KEY"); value != "" {
+		c.NotionAPIKey = value
+	}
+	if value := os.Getenv("OUTPUT_DIR"); value != "" {
+		c.OutputDir = value
+	}
+	if value := os.Getenv("PORT"); value != "" {
+		c.ServerPort = value
+	}
+}
+
+// GetConfigFilePaths returns the list of config file paths to check
+func GetConfigFilePaths() []string {
+	return []string{
+		"./config.yaml",
+		"./config/config.yaml",
+		"/etc/notion-blog/config.yaml",
+		"~/.notion-blog/config.yaml",
+	}
+}

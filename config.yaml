@@ -1,0 +1,12 @@
+# Notion Blog Configuration
+# This file contains the configuration for the Notion blog webhook handler
+
+# Notion API Key - Required
+# Get this from https://developers.notion.com/
+notion_api_key: "YOUR_NOTION_API_KEY_HERE"
+
+# Output directory for generated markdown files
+output_dir: "./content/posts"
+
+# Server port to listen on
+server_port: ":8231"

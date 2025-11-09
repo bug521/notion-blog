@@ -1,0 +1,208 @@
+package converter
+
+import (
+	"strings"
+	"time"
+
+	"notion-blog/internal/models"
+	"notion-blog/internal/notion"
+)
+
+// BlockToMarkdown converts a Notion block to Markdown
+func BlockToMarkdown(block models.NotionBlock) string {
+	var sb strings.Builder
+
+	switch block.Type {
+	case "heading_1":
+		if content := extractRichText(block.Heading1["rich_text"]); content != "" {
+			sb.WriteString("# " + content + "\n\n")
+		}
+	case "heading_2":
+		if content := extractRichText(block.Heading2["rich_text"]); content != "" {
+			sb.WriteString("## " + content + "\n\n")
+		}
+	case "heading_3":
+		if content := extractRichText(block.Heading3["rich_text"]); content != "" {
+			sb.WriteString("### " + content + "\n\n")
+		}
+	case "paragraph":
+		if content := extractRichText(block.Paragraph["rich_text"]); content != "" {
+			sb.WriteString(content + "\n\n")
+		}
+	case "bulleted_list_item":
+		if content := extractRichText(block.BulletedListItem["rich_text"]); content != "" {
+			sb.WriteString("- " + content + "\n")
+		}
+	case "numbered_list_item":
+		if content := extractRichText(block.NumberedListItem["rich_text"]); content != "" {
+			sb.WriteString("1. " + content + "\n")
+		}
+	case "to_do":
+		content := extractRichText(block.ToDo["rich_text"])
+		checked := block.ToDo["checked"]
+		if checked != nil && checked.(bool) {
+			sb.WriteString("- [x] " + content + "\n")
+		} else {
+			sb.WriteString("- [ ] " + content + "\n")
+		}
+	case "code":
+		if content := extractRichText(block.Code["rich_text"]); content != "" {
+			language := block.Code["language"]
+			sb.WriteString("```" + language.(string) + "\n" + content + "\n```\n\n")
+		}
+	case "quote":
+		if content := extractRichText(block.Quote["rich_text"]); content != "" {
+			sb.WriteString("> " + content + "\n\n")
+		}
+	case "callout":
+		if content := extractRichText(block.Callout["rich_text"]); content != "" {
+			sb.WriteString("> **Note:** " + content + "\n\n")
+		}
+	case "divider":
+		sb.WriteString("---\n\n")
+	}
+	return sb.String()
+}
+
+// extractRichText extracts text from Notion rich_text array
+func extractRichText(richText interface{}) string {
+	if richText == nil {
+		return ""
+	}
+
+	rtArray, ok := richText.([]interface{})
+	if !ok || len(rtArray) == 0 {
+		return ""
+	}
+
+	var parts []string
+	for _, item := range rtArray {
+		itemMap, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		text := itemMap["text"]
+		if text != nil {
+			textMap := text.(map[string]interface{})
+			if content, ok := textMap["content"]; ok {
+				parts = append(parts, content.(string))
+			}
+		}
+	}
+
+	return strings.Join(parts, "")
+}
+
+// ExtractPageMetadata extracts metadata from a Notion page
+func ExtractPageMetadata(page models.NotionPage) (title, slug, tags, date, excerpt string) {
+	// Extract title
+	if titleProp, ok := page.Properties["Title"]; ok {
+		if titleArray, ok := titleProp.(map[string]interface{})["title"].([]interface{}); ok && len(titleArray) > 0 {
+			if richText, ok := titleArray[0].(map[string]interface{})["plain_text"].(string); ok {
+				title = richText
+			}
+		}
+	}
+
+	// Extract slug
+	if slugProp, ok := page.Properties["Slug"]; ok {
+		if richTextArray, ok := slugProp.(map[string]interface{})["rich_text"].([]interface{}); ok && len(richTextArray) > 0 {
+			if richText, ok := richTextArray[0].(map[string]interface{})["plain_text"].(string); ok {
+				slug = richText
+			}
+		}
+	}
+
+	// Extract tags
+	if tagsProp, ok := page.Properties["Tags"]; ok {
+		if tagsArray, ok := tagsProp.(map[string]interface{})["multi_select"].([]interface{}); ok {
+			var tagList []string
+			for _, tag := range tagsArray {
+				if tagMap, ok := tag.(map[string]interface{}); ok {
+					if name, ok := tagMap["name"].(string); ok {
+						tagList = append(tagList, name)
+					}
+				}
+			}
+			tags = strings.Join(tagList, ", ")
+		}
+	}
+
+	// Extract publish date
+	if dateProp, ok := page.Properties["PublishDate"]; ok {
+		if dateMap, ok := dateProp.(map[string]interface{})["date"].(map[string]interface{}); ok {
+			if start, ok := dateMap["start"].(string); ok {
+				date = start
+			}
+		}
+	}
+
+	// Extract excerpt
+	if excerptProp, ok := page.Properties["Excerpt"]; ok {
+		if richTextArray, ok := excerptProp.(map[string]interface{})["rich_text"].([]interface{}); ok && len(richTextArray) > 0 {
+			if richText, ok := richTextArray[0].(map[string]interface{})["plain_text"].(string); ok {
+				excerpt = richText
+			}
+		}
+	}
+
+	return
+}
+
+// GenerateMarkdownFile generates markdown content from a Notion page
+func GenerateMarkdownFile(page models.NotionPage, blocks []models.NotionBlock, notionClient *notion.NotionClient) (string, error) {
+	var content strings.Builder
+
+	// Get metadata
+	title, slug, tags, date, excerpt := ExtractPageMetadata(page)
+
+	// Front Matter for Astro
+	content.WriteString("---\n")
+	content.WriteString("title: \"" + strings.ReplaceAll(title, "\"", "\\\"") + "\"\n")
+	if date != "" {
+		// Parse and reformat date
+		if parsedTime, err := time.Parse(time.RFC3339, date); err == nil {
+			content.WriteString("pubDate: " + parsedTime.Format("2006-01-02") + "\n")
+		} else {
+			content.WriteString("pubDate: " + date + "\n")
+		}
+	}
+	if tags != "" {
+		tagList := strings.Split(tags, ", ")
+		content.WriteString("tags: [" + strings.Join(func() []string {
+			var result []string
+			for _, tag := range tagList {
+				result = append(result, "\""+strings.ReplaceAll(tag, "\"", "\\\"")+"\"")
+			}
+			return result
+		}(), ", ") + "]\n")
+	}
+	if excerpt != "" {
+		content.WriteString("description: \"" + strings.ReplaceAll(excerpt, "\"", "\\\"") + "\"\n")
+	}
+	if slug != "" {
+		content.WriteString("slug: \"" + slug + "\"\n")
+	}
+	content.WriteString("---\n\n")
+
+	// Add title
+	content.WriteString("# " + title + "\n\n")
+
+	// Add blocks
+	for _, block := range blocks {
+		content.WriteString(BlockToMarkdown(block))
+
+		// Recursively handle children
+		if block.HasChildren {
+			childBlocks, err := notionClient.GetBlockChildren(block.ID)
+			if err == nil {
+				for _, childBlock := range childBlocks {
+					content.WriteString(BlockToMarkdown(childBlock))
+				}
+			}
+		}
+	}
+
+	return content.String(), nil
+}

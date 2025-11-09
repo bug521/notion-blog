@@ -47,9 +47,7 @@ type FieldMapping struct {
 // GitHubConfig holds GitHub repository push configuration
 type GitHubConfig struct {
 	Enabled       bool             `yaml:"enabled"`        // Enable GitHub push
-	Repository    string           `yaml:"repository"`     // Owner/repo format (e.g., "user/repo")
 	Branch        string           `yaml:"branch"`         // Branch to push to (default: "main")
-	Token         string           `yaml:"token"`          // GitHub token
 	BaseDir       string           `yaml:"base_dir"`       // Local directory to push
 	CommitMessage string           `yaml:"commit_message"` // Commit message template
 	PushStrategy  PushStrategy     `yaml:"push_strategy"`  // Push strategy configuration
@@ -207,12 +205,6 @@ func (c *Config) loadFromEnv() {
 	}
 	if value := os.Getenv("LOG_DIR"); value != "" {
 		c.LogConfig.Directory = value
-	}
-	if value := os.Getenv("GITHUB_REPO"); value != "" {
-		c.GitHub.Repository = value
-	}
-	if value := os.Getenv("GITHUB_TOKEN"); value != "" {
-		c.GitHub.Token = value
 	}
 	if value := os.Getenv("GITHUB_BRANCH"); value != "" {
 		c.GitHub.Branch = value

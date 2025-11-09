@@ -70,25 +70,21 @@ field_mapping:
 # GitHub Repository Push Configuration
 # Automatically push changes to GitHub after converting Notion pages
 # This is useful for deploying to static site generators like Astro, Hugo, etc.
+#
+# IMPORTANT: This assumes your blog repository is already cloned and configured
+# with SSH keys. Make sure you have:
+# 1. SSH keys set up (ssh-keygen)
+# 2. SSH key added to GitHub (ssh -T git@github.com)
+# 3. Blog repository cloned in base_dir with proper remote configured
 github:
   # Enable GitHub push (true/false)
   enabled: false
-
-  # GitHub repository in owner/repo format
-  # Example: "username/astro-blog" or "organization/static-site"
-  repository: "your-username/your-repo"
-
-  # GitHub Personal Access Token
-  # Create at: https://github.com/settings/tokens
-  # Required scopes: repo (full control of private repositories) or public_repo (public repositories)
-  # Note: Keep this token secret and never commit it to version control
-  token: "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
   # Branch to push to (default: "main")
   branch: "main"
 
   # Local directory to push to GitHub
-  # This should be the root of your static site repository
+  # This should be the root of your static site repository (already cloned with SSH)
   # Example: "/path/to/your/astro-blog" or "../my-astro-blog"
   base_dir: "../my-astro-blog"
 
@@ -130,4 +126,9 @@ github:
 # - PORT
 # - LOG_LEVEL
 # - LOG_DIR
+# - GITHUB_BRANCH
+# - GITHUB_BASE_DIR
 # Environment variables take precedence over config file values
+#
+# Note: SSH keys should be configured separately via ssh-agent or ~/.ssh/config
+# This tool does not manage GitHub authentication - it assumes SSH is already set up

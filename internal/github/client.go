@@ -75,11 +75,6 @@ func (c *Client) Push() error {
 		return fmt.Errorf("failed to commit changes: %w", err)
 	}
 
-	// Set up remote if not exists
-	if err := c.setupRemote(); err != nil {
-		return fmt.Errorf("failed to setup remote: %w", err)
-	}
-
 	// Push to GitHub
 	if err := c.gitPush(); err != nil {
 		return fmt.Errorf("failed to push to GitHub: %w", err)
@@ -142,25 +137,9 @@ func (c *Client) gitCommit(message string) error {
 	return cmd.Run()
 }
 
-// setupRemote sets up the GitHub remote
-func (c *Client) setupRemote() error {
-	// Check if origin remote exists
-	cmd := exec.Command("git", "remote", "get", "origin")
-	cmd.Dir = c.config.BaseDir
-	if err := cmd.Run(); err == nil {
-		return nil // Remote already exists
-	}
-
-	// Add origin remote
-	remoteURL := fmt.Sprintf("https://%s@github.com/%s.git", c.config.Token, c.config.Repository)
-	cmd = exec.Command("git", "remote", "add", "origin", remoteURL)
-	cmd.Dir = c.config.BaseDir
-	return cmd.Run()
-}
-
-// gitPush pushes to GitHub
+// gitPush pushes to GitHub using existing SSH remote
 func (c *Client) gitPush() error {
-	cmd := exec.Command("git", "push", "origin", c.config.Branch, "--force")
+	cmd := exec.Command("git", "push", "origin", c.config.Branch)
 	cmd.Dir = c.config.BaseDir
 	return cmd.Run()
 }

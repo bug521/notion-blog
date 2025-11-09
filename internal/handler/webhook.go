@@ -35,7 +35,7 @@ func NewWebhookHandler(notionClient *notion.NotionClient, config *config.Config,
 	if config.GitHub.Enabled {
 		githubClient = github.NewClient(&config.GitHub)
 		pushManager = github.NewPushManager(&config.GitHub)
-		logger.Infof("GitHub push enabled for repository: %s", config.GitHub.Repository)
+		logger.Infof("GitHub push enabled for base directory: %s", config.GitHub.BaseDir)
 	}
 
 	return &WebhookHandler{
@@ -133,12 +133,12 @@ func (h *WebhookHandler) HandleNotionAuto(c *gin.Context) {
 			h.logger.Errorf("Error checking push strategy: %v", err)
 		} else if shouldPush {
 			// Push to GitHub
-			h.logger.Infof("Pushing changes to GitHub repository: %s", h.config.GitHub.Repository)
+			h.logger.Infof("Pushing changes to GitHub (branch: %s, dir: %s)", h.config.GitHub.Branch, h.config.GitHub.BaseDir)
 			if err := h.githubClient.Push(); err != nil {
 				h.logger.Errorf("Error pushing to GitHub: %v", err)
 				h.logger.Warnf("GitHub push failed: %v", err)
 			} else {
-				h.logger.Infof("Successfully pushed to GitHub repository: %s", h.config.GitHub.Repository)
+				h.logger.Infof("Successfully pushed to GitHub (branch: %s)", h.config.GitHub.Branch)
 				h.pushManager.RecordPush()
 			}
 		} else {

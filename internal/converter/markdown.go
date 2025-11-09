@@ -44,7 +44,7 @@ func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, l
 		}
 	case "bulleted_list_item":
 		if content := extractRichText(block.BulletedListItem["rich_text"]); content != "" {
-			sb.WriteString(indent + "- " + content + "\n")
+			sb.WriteString(indent + "- " + content + "\n\n")
 		}
 	case "numbered_list_item":
 		if content := extractRichText(block.NumberedListItem["rich_text"]); content != "" {
@@ -53,15 +53,15 @@ func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, l
 			if num, ok := block.NumberedListItem["number"].(float64); ok {
 				number = int(num)
 			}
-			sb.WriteString(fmt.Sprintf("%s%d. %s\n", indent, number, content))
+			sb.WriteString(fmt.Sprintf("%s%d. %s\n\n", indent, number, content))
 		}
 	case "to_do":
 		content := extractRichText(block.ToDo["rich_text"])
 		checked := block.ToDo["checked"]
 		if checked != nil && checked.(bool) {
-			sb.WriteString(indent + "- [x] " + content + "\n")
+			sb.WriteString(indent + "- [x] " + content + "\n\n")
 		} else {
-			sb.WriteString(indent + "- [ ] " + content + "\n")
+			sb.WriteString(indent + "- [ ] " + content + "\n\n")
 		}
 	case "code":
 		if content := extractRichText(block.Code["rich_text"]); content != "" {

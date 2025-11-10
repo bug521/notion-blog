@@ -103,13 +103,23 @@ func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, l
 					if cells, ok := rowBlock.TableRow["cells"].([]interface{}); ok {
 						var rowCells []string
 						for _, cell := range cells {
+							// Cell is an array of rich_text objects
 							if cellArray, ok := cell.([]interface{}); ok && len(cellArray) > 0 {
-								// Extract text from the first rich_text in the cell
-								if richText, ok := cellArray[0].(map[string]interface{})["rich_text"]; ok {
-									cellContent := extractRichText(richText)
-									// Escape pipe characters in cell content
-									cellContent = strings.ReplaceAll(cellContent, "|", "\\|")
-									rowCells = append(rowCells, cellContent)
+								// Get the first rich_text object
+								if richTextObj, ok := cellArray[0].(map[string]interface{}); ok {
+									// Check if it has plain_text or rich_text
+									if plainText, ok := richTextObj["plain_text"].(string); ok && plainText != "" {
+										cellContent := plainText
+										cellContent = strings.ReplaceAll(cellContent, "|", "\\|")
+										rowCells = append(rowCells, cellContent)
+									} else if richText, ok := richTextObj["rich_text"]; ok {
+										// Handle nested rich_text
+										cellContent := extractRichText(richText)
+										cellContent = strings.ReplaceAll(cellContent, "|", "\\|")
+										rowCells = append(rowCells, cellContent)
+									} else {
+										rowCells = append(rowCells, "")
+									}
 								} else {
 									rowCells = append(rowCells, "")
 								}

@@ -90,6 +90,60 @@ func blockToMarkdownWithIndent(block models.NotionBlock, imageMap ImageURLMap, l
 				}
 			}
 		}
+	case "table":
+		// Table blocks contain children (table_row blocks)
+		if len(block.Children) > 0 {
+			// Collect all table rows first
+			var tableRows [][]string
+			var maxCols int
+
+			// Process all table rows
+			for _, rowBlock := range block.Children {
+				if rowBlock.Type == "table_row" {
+					if cells, ok := rowBlock.TableRow["cells"].([]interface{}); ok {
+						var rowCells []string
+						for _, cell := range cells {
+							if cellArray, ok := cell.([]interface{}); ok && len(cellArray) > 0 {
+								// Extract text from the first rich_text in the cell
+								if richText, ok := cellArray[0].(map[string]interface{})["rich_text"]; ok {
+									cellContent := extractRichText(richText)
+									// Escape pipe characters in cell content
+									cellContent = strings.ReplaceAll(cellContent, "|", "\\|")
+									rowCells = append(rowCells, cellContent)
+								} else {
+									rowCells = append(rowCells, "")
+								}
+							} else {
+								rowCells = append(rowCells, "")
+							}
+						}
+						tableRows = append(tableRows, rowCells)
+						if len(rowCells) > maxCols {
+							maxCols = len(rowCells)
+						}
+					}
+				}
+			}
+
+			// Build the markdown table
+			for i, rowCells := range tableRows {
+				// Pad row to max columns
+				for len(rowCells) < maxCols {
+					rowCells = append(rowCells, "")
+				}
+				sb.WriteString("| " + strings.Join(rowCells, " | ") + " |\n")
+
+				// Add separator after first row (header)
+				if i == 0 && len(tableRows) > 1 {
+					separator := "|"
+					for j := 0; j < maxCols; j++ {
+						separator += " --- |"
+					}
+					sb.WriteString(separator + "\n")
+				}
+			}
+			sb.WriteString("\n")
+		}
 	}
 
 	// Handle children blocks for nested lists

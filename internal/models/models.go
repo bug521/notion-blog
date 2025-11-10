@@ -57,6 +57,8 @@ type NotionBlock struct {
 	Callout        map[string]interface{} `json:"callout,omitempty"`
 	Divider        map[string]interface{} `json:"divider,omitempty"`
 	Image          map[string]interface{} `json:"image,omitempty"`
+	Table          map[string]interface{} `json:"table,omitempty"`
+	TableRow       map[string]interface{} `json:"table_row,omitempty"`
 	Children       []NotionBlock          `json:"children,omitempty"`
 }
 
